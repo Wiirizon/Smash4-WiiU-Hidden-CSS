@@ -36,10 +36,15 @@ The legacy custom-export CLI is disabled. Old probe scripts remain for historica
 
 ## Public CI
 
-GitHub Actions runs the synthetic Python test suite and creates the source-only
-public archive on pushes and pull requests to `main` or `master`. It does not
-accept Nintendo dumps or produce a private SDCafiine candidate. Download the
-`smash4-css-public-source` artifact to obtain the allowlisted source archive.
+GitHub Actions runs the synthetic Python test suite and builds the experimental
+Aroma/WUPS companion on pushes and pull requests to `main` or `master`. Download
+`HiddenCssGigaRespawn.wps` directly from the `smash4-hidden-css-companion`
+artifact. A WPS is the ready console plugin; it is not an archive.
+
+The public CI does not accept Nintendo dumps and cannot produce the private
+SDCafiine candidate. The source-only archive workflow remains available locally
+through `tools/package_source.py`; it is intentionally not uploaded as a nested
+ZIP artifact.
 
 ## Aroma SDCafiine layout
 

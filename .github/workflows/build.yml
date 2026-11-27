@@ -1,4 +1,4 @@
-name: Build and verify public source
+name: Build and verify public outputs
 
 on:
   push:
@@ -11,25 +11,56 @@ permissions:
   contents: read
 
 jobs:
-  public-source:
+  companion:
     runs-on: ubuntu-24.04
+    container:
+      image: devkitpro/devkitppc:latest
     steps:
       - name: Checkout source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 1
 
       - name: Run synthetic test suite
-        run: python -m unittest discover -s tests -v
+        run: python3 -m unittest discover -s tests -v
 
-      - name: Build source-only package
-        run: python tools/package_source.py --out dist/smash4-css-source.zip
+      - name: Configure git ownership
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      - name: Verify source package
-        run: python -c "from pathlib import Path; p=Path('dist/smash4-css-source.zip'); assert p.is_file() and p.stat().st_size > 0"
+      - name: Pin companion dependencies
+        run: |
+          git clone --depth 1 https://github.com/wiiu-env/WiiUPluginSystem.git /tmp/WiiUPluginSystem
+          git -C /tmp/WiiUPluginSystem fetch --depth 1 origin b0b109282cb2d343cd4ac35b5b7b4c3176d8e6c5
+          git -C /tmp/WiiUPluginSystem checkout --detach b0b109282cb2d343cd4ac35b5b7b4c3176d8e6c5
+          git clone --depth 1 https://github.com/wiiu-env/libfunctionpatcher.git /tmp/libfunctionpatcher
+          git -C /tmp/libfunctionpatcher fetch --depth 1 origin 8e6f361ee5049f615e7651a17f4bc3784180f01f
+          git -C /tmp/libfunctionpatcher checkout --detach 8e6f361ee5049f615e7651a17f4bc3784180f01f
+          make -C /tmp/WiiUPluginSystem lib/libwups.a
+          make -C /tmp/libfunctionpatcher -j$(nproc)
 
-      - name: Upload source package
+      - name: Build and verify hidden-form companion
+        run: |
+          mkdir -p build/ci
+          powerpc-eabi-gcc -mcpu=750 -meabi -mhard-float -ffunction-sections -fdata-sections \
+            -O2 -Wall -Wextra -Werror -std=gnu11 -D__WIIU__ -D__WUT__ -D__WUPS__ \
+            -ffile-prefix-map="$GITHUB_WORKSPACE"=. \
+            -I/tmp/WiiUPluginSystem/include -I/tmp/libfunctionpatcher/include -I"$DEVKITPRO/wut/include" \
+            -c companion/main.c -o build/ci/main.o
+          powerpc-eabi-g++ -mcpu=750 -meabi -mhard-float -ffunction-sections -fdata-sections \
+            -specs="$DEVKITPRO/wut/share/wut.specs" \
+            -specs=/tmp/WiiUPluginSystem/share/wups.specs \
+            -T/tmp/WiiUPluginSystem/share/wups.ld \
+            -Wl,-Map=build/ci/companion.map \
+            -L/tmp/WiiUPluginSystem/lib -L/tmp/libfunctionpatcher/lib -L"$DEVKITPRO/wut/lib" \
+            build/ci/main.o -lfunctionpatcher -lwups -lwut -o build/ci/HiddenCssGigaRespawn.elf
+          powerpc-eabi-strip -g build/ci/HiddenCssGigaRespawn.elf
+          elf2rpl build/ci/HiddenCssGigaRespawn.elf build/ci/HiddenCssGigaRespawn.wps
+          python3 tools/verify_companion.py --plugin build/ci/HiddenCssGigaRespawn.wps
+
+      - name: Upload ready companion
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: smash4-css-public-source
+          name: smash4-hidden-css-companion
           if-no-files-found: error
-          path: dist/smash4-css-source.zip
+          path: build/ci/HiddenCssGigaRespawn.wps
           retention-days: 30
