@@ -34,6 +34,13 @@ Requires a matching decrypted US v304 base/update dump and the official [Sm4shEx
 
 The legacy custom-export CLI is disabled. Old probe scripts remain for historical reproduction; they are not a release workflow. The old verifier describes that retired format and must not be used to certify candidate06.
 
+## Public CI
+
+GitHub Actions runs the synthetic Python test suite and creates the source-only
+public archive on pushes and pull requests to `main` or `master`. It does not
+accept Nintendo dumps or produce a private SDCafiine candidate. Download the
+`smash4-css-public-source` artifact to obtain the allowlisted source archive.
+
 ## Aroma SDCafiine layout
 
 ```text
